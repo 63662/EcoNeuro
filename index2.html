@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoNeuro - AI Environmental Restoration Dashboard</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+
+        .dashboard {
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #475569;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #10b981;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header p {
+            color: #94a3b8;
+            margin-top: 0.5rem;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            border-color: #10b981;
+            box-shadow: 0 8px 25px -8px rgba(16, 185, 129, 0.3);
+        }
+
+        .stat-card h3 {
+            color: #94a3b8;
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #10b981;
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-card .change {
+            font-size: 0.875rem;
+            color: #10b981;
+        }
+
+        .chart-container {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+            height: 400px;
+        }
+
+        .map-container {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+            height: 500px;
+        }
+
+        #map {
+            height: 450px;
+            width: 100%;
+            border-radius: 8px;
+        }
+
+        .plant-recommendation {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .plant-recommendation h3 {
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .plant-recommendation ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .plant-recommendation li {
+            padding: 0.5rem 0;
+            color: #e2e8f0;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .plant-recommendation li::before {
+            content: '🌱';
+            font-size: 1rem;
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .activity-feed {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+            height: fit-content;
+        }
+
+        .activity-feed h3 {
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .activity-item {
+            padding: 1rem;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: start;
+            gap: 0.75rem;
+        }
+
+        .activity-item:last-child {
+            border-bottom: none;
+        }
+
+        .activity-icon {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-top: 0.5rem;
+            flex-shrink: 0;
+        }
+
+        .activity-content {
+            flex: 1;
+        }
+
+        .activity-content p {
+            color: #e2e8f0;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .activity-content span {
+            color: #94a3b8;
+            font-size: 0.75rem;
+        }
+
+        .mission-control {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .mission-control h3 {
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .mission-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            padding: 0.875rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .mission-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px -8px rgba(16, 185, 129, 0.4);
+        }
+
+        .mission-status {
+            background: #0f172a;
+            border-radius: 8px;
+            padding: 1rem;
+            margin-top: 1rem;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #334155;
+        }
+
+        .status-item:last-child {
+            border-bottom: none;
+        }
+
+        .status-label {
+            color: #94a3b8;
+            font-size: 0.875rem;
+        }
+
+        .status-value {
+            color: #10b981;
+            font-weight: 600;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #334155;
+            border-top: 2px solid #10b981;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .alert {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            border: 1px solid #ef4444;
+            border-radius: 8px;
+            padding: 1rem;
+            margin: 1.5rem auto 0;
+            max-width: 1400px;
+            color: white;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-color: #10b981;
+        }
+
+        .stored-data {
+            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+            border: 1px solid #475569;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .stored-data h3 {
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+        }
+
+        .stored-data ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .stored-data li {
+            padding: 0.5rem 0;
+            color: #e2e8f0;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .stored-data li::before {
+            content: '📍';
+            font-size: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script>
+        // Suppress Babel in-browser transformer warning
+        window.Babel = { disableScriptWarning: true };
+    </script>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const generateMockSensorData = () => ({
+            temperature: 22 + Math.random() * 10,
+            humidity: 60 + Math.random() * 20,
+            airQuality: 50 + Math.random() * 50,
+            co2Level: 400 + Math.random() * 100,
+            weather: ["Sunny", "Rainy", "Cloudy", "Windy"][Math.floor(Math.random() * 4)]
+        });
+
+        const StatCard = ({ title, value, unit, change }) => (
+            <div className="stat-card">
+                <h3>{title}</h3>
+                <div className="value">{value}{unit}</div>
+                <div className="change">+{change} from last week</div>
+            </div>
+        );
+
+        const ActivityFeed = ({ activities }) => (
+            <div className="activity-feed">
+                <h3>🔄 Real-time Activity</h3>
+                {activities.map((activity, index) => (
+                    <div key={index} className="activity-item">
+                        <div className="activity-icon"></div>
+                        <div className="activity-content">
+                            <p>{activity.message}</p>
+                            <span>{activity.time}</span>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        );
+
+        const MissionControl = ({ onStartMission, onAnalyzeSite, isLoading, city, setCity, prediction }) => (
+            <div className="mission-control">
+                <h3>🚁 Mission Control</h3>
+                
+                <div style={{marginBottom: '1rem'}}>
+                    <h4 style={{color: '#94a3b8', fontSize: '0.9rem'}}>New Site Analysis</h4>
+                    <input type="text" name="city" placeholder="Enter City Name in India (e.g., Delhi)" value={city} onChange={(e) => setCity(e.target.value)} style={{width: '100%', padding: '0.5rem', marginBottom: '0.5rem', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '4px', color: '#e2e8f0'}} />
+                    <button className="mission-btn" onClick={onAnalyzeSite} disabled={isLoading || !city}>
+                        {isLoading ? 'Analyzing...' : 'Analyze Site with AI'}
+                    </button>
+                </div>
+
+                {prediction && (
+                    <div className="mission-status" style={{marginTop: '1rem'}}>
+                        <h4 style={{marginBottom: '0.5rem'}}>AI Recommendation for {city}</h4>
+                        <div className="status-item">
+                            <span className="status-label">Best Seed</span>
+                            <span className="status-value">{prediction.recommended_seed}</span>
+                        </div>
+                        <div className="status-item">
+                            <span className="status-label">Probabilities</span>
+                            <span className="status-value">
+                                {Object.entries(prediction.probabilities).map(([seed, prob]) => (
+                                    <div key={seed}>{seed}: {prob}%</div>
+                                ))}
+                            </span>
+                        </div>
+                    </div>
+                )}
+                
+                <hr style={{borderTop: '1px solid #334155', margin: '1rem 0'}} />
+
+                <button className="mission-btn" onClick={onStartMission} disabled={isLoading}>
+                    {isLoading ? (<><span className="loading"></span> Starting Mission...</>) : ('Start New Restoration Mission')}
+                </button>
+            </div>
+        );
+
+        const MapComponent = ({ coordinates, city, onMapClick }) => {
+            const mapRef = useRef(null);
+            const markerRef = useRef(null);
+            
+            useEffect(() => {
+                if (!mapRef.current) {
+                    // Initialize map centered on India
+                    const map = L.map('map', {
+                        center: [22.0, 78.0], // Center of India
+                        zoom: 5, // Zoom to show all of India
+                        minZoom: 5, // Prevent zooming out too far
+                        maxBounds: [
+                            [6.5, 68.0], // Southwest of India
+                            [35.5, 97.0] // Northeast of India
+                        ],
+                        maxBoundsViscosity: 1.0 // Smoothly enforce bounds
+                    });
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(map);
+                    mapRef.current = map;
+                    
+                    map.on('click', function(e) {
+                        // Check if clicked coordinates are within India's bounds
+                        const lat = e.latlng.lat;
+                        const lon = e.latlng.lng;
+                        if (lat >= 6.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.0) {
+                            onMapClick(e.latlng);
+                        } else {
+                            alert('Please select a location within India.');
+                        }
+                    });
+                }
+            }, [onMapClick]);
+
+            useEffect(() => {
+                if (mapRef.current && coordinates) {
+                    // Only update if coordinates are within India
+                    if (coordinates.lat >= 6.5 && coordinates.lat <= 35.5 && coordinates.lon >= 68.0 && coordinates.lon <= 97.0) {
+                        mapRef.current.setView([coordinates.lat, coordinates.lon], 13);
+                        
+                        if (markerRef.current) {
+                            mapRef.current.removeLayer(markerRef.current);
+                        }
+                        markerRef.current = L.marker([coordinates.lat, coordinates.lon]).addTo(mapRef.current)
+                            .bindPopup(`<b>${city}</b>`).openPopup();
+                    }
+                }
+            }, [coordinates, city]);
+
+            return <div id="map"></div>;
+        };
+
+        const StoredData = ({ storedData }) => (
+            <div className="stored-data">
+                <h3>📋 Stored Analysis</h3>
+                {storedData.length > 0 ? (
+                    <ul>
+                        {storedData.map((item, index) => (
+                            <li key={index}>{item.city}: {item.recommended_seed}</li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p style={{color: '#94a3b8'}}>No data stored yet.</p>
+                )}
+            </div>
+        );
+
+        const EcoNeuroDashboard = () => {
+            const [sensorData, setSensorData] = useState(generateMockSensorData());
+            const [activities, setActivities] = useState([
+                { message: "Drone swarm deployed to restoration zone Alpha-7", time: "2 minutes ago" },
+                { message: "IoT sensor network reports optimal conditions", time: "5 minutes ago" },
+                { message: "Satellite imagery analysis completed for new site", time: "12 minutes ago" },
+                { message: "New restoration site identified via AI analysis", time: "2 hours ago" }
+            ]);
+            const [isLoading, setIsLoading] = useState(false);
+            const [alert, setAlert] = useState(null);
+            const [city, setCity] = useState('');
+            const [prediction, setPrediction] = useState(null);
+            const [environmentalData, setEnvironmentalData] = useState(null);
+            const [coordinates, setCoordinates] = useState(null);
+            const [storedData, setStoredData] = useState([]);
+
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setSensorData(generateMockSensorData());
+                }, 5000);
+
+                // Fetch stored data on mount
+                fetch('http://localhost:5000/api/stored_data')
+                    .then(response => response.json())
+                    .then(data => setStoredData(data))
+                    .catch(error => console.error('Error fetching stored data:', error));
+
+                return () => clearInterval(interval);
+            }, []);
+
+            useEffect(() => {
+                // Refresh stored data after analysis
+                if (!isLoading && prediction) {
+                    fetch('http://localhost:5000/api/stored_data')
+                        .then(response => response.json())
+                        .then(data => setStoredData(data))
+                        .catch(error => console.error('Error refreshing stored data:', error));
+                }
+            }, [isLoading, prediction]);
+
+            const handleStartMission = async () => {
+                setIsLoading(true);
+                setAlert(null);
+                try {
+                    await new Promise(resolve => setTimeout(resolve, 3000));
+                    setAlert({
+                        type: 'success',
+                        message: 'New restoration mission started successfully! Drones are deploying to target zones.'
+                    });
+                    setActivities(prev => [
+                        { message: "New restoration mission ECO-" + Date.now() + " initiated", time: "Just now" },
+                        ...prev.slice(0, 3)
+                    ]);
+                } catch (error) {
+                    setAlert({
+                        type: 'error',
+                        message: 'Failed to start mission. Please check drone availability and try again.'
+                    });
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const handleAnalyzeSite = async () => {
+                setIsLoading(true);
+                setAlert(null);
+                setPrediction(null);
+                setEnvironmentalData(null);
+                setCoordinates(null);
+                try {
+                    const response = await fetch('http://localhost:5000/api/analyze_site', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ city: city })
+                    });
+                    const result = await response.json();
+                    if (response.ok) {
+                        // Check if coordinates are within India
+                        const { lat, lon } = result.coordinates;
+                        if (lat >= 6.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.0) {
+                            setPrediction(result);
+                            setEnvironmentalData({
+                                ...result.environmental_data,
+                                soilType: result.environmental_data.soilType || 'Loamy',
+                                suitablePlants: result.environmental_data.suitablePlants || ['Tomato', 'Lettuce', 'Marigold']
+                            });
+                            setCoordinates(result.coordinates);
+                            setAlert({ type: 'success', message: `Analysis complete! The AI recommends: ${result.recommended_seed} for ${result.environmental_data.soilType || 'Loamy'} soil` });
+                        } else {
+                            setAlert({ type: 'error', message: 'Location is outside India. Please select a city within India.' });
+                        }
+                    } else {
+                        setAlert({ type: 'error', message: result.error || 'Failed to analyze site.' });
+                    }
+                } catch (error) {
+                    setAlert({ type: 'error', message: 'Could not connect to the AI analysis engine.' });
+                    // Fallback mock data with average rainfall
+                    setEnvironmentalData({
+                        temperature: 22 + Math.random() * 10,
+                        humidity: 60 + Math.random() * 20,
+                        airQuality: 50 + Math.random() * 50,
+                        averageRainfall: 800,  // Default India average
+                        weather: 'Sunny',
+                        windSpeed: 2.5,
+                        soilType: 'Loamy',
+                        suitablePlants: ['Tomato', 'Lettuce', 'Marigold']
+                    });
+                    setPrediction({
+                        recommended_seed: 'Tomato',
+                        probabilities: { 'Tomato': 80, 'Lettuce': 15, 'Marigold': 5 }
+                    });
+                    setCoordinates({ lat: 28.7041, lon: 77.1025 }); // Delhi
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            const handleMapClick = async (latlng) => {
+                setIsLoading(true);
+                setAlert(null);
+                setPrediction(null);
+                setEnvironmentalData(null);
+                setCoordinates(null);
+                try {
+                    // Check if clicked coordinates are within India
+                    if (latlng.lat >= 6.5 && latlng.lat <= 35.5 && latlng.lng >= 68.0 && latlng.lng <= 97.0) {
+                        const geocodeResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latlng.lat}&lon=${latlng.lng}`);
+                        const geocodeResult = await geocodeResponse.json();
+                        let newCity = geocodeResult.address.city || geocodeResult.address.town || geocodeResult.address.village || geocodeResult.address.county || 'Unknown Location';
+                        
+                        setCity(newCity);
+                        
+                        const analysisResponse = await fetch('http://localhost:5000/api/analyze_site', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ city: newCity })
+                        });
+                        const analysisResult = await analysisResponse.json();
+
+                        if (analysisResponse.ok) {
+                            // Double-check coordinates are in India
+                            const { lat, lon } = analysisResult.coordinates;
+                            if (lat >= 6.5 && lat <= 35.5 && lon >= 68.0 && lon <= 97.0) {
+                                setPrediction(analysisResult);
+                                setEnvironmentalData({
+                                    ...analysisResult.environmental_data,
+                                    soilType: analysisResult.environmental_data.soilType || 'Loamy',
+                                    suitablePlants: analysisResult.environmental_data.suitablePlants || ['Tomato', 'Lettuce', 'Marigold']
+                                });
+                                setCoordinates(analysisResult.coordinates);
+                                setAlert({ type: 'success', message: `Analysis complete for ${newCity}! The AI recommends: ${analysisResult.recommended_seed} for ${analysisResult.environmental_data.soilType || 'Loamy'} soil` });
+                            } else {
+                                setAlert({ type: 'error', message: `Location for ${newCity} is outside India.` });
+                            }
+                        } else {
+                            setAlert({ type: 'error', message: analysisResult.error || `Failed to analyze ${newCity}.` });
+                        }
+                    } else {
+                        setAlert({ type: 'error', message: 'Clicked location is outside India. Please select a location within India.' });
+                    }
+                } catch (error) {
+                    setAlert({ type: 'error', message: 'Failed to get location data or connect to AI analysis engine.' });
+                    // Fallback mock data with average rainfall
+                    setEnvironmentalData({
+                        temperature: 22 + Math.random() * 10,
+                        humidity: 60 + Math.random() * 20,
+                        airQuality: 50 + Math.random() * 50,
+                        averageRainfall: 800,  // Default India average
+                        weather: 'Sunny',
+                        windSpeed: 2.5,
+                        soilType: 'Loamy',
+                        suitablePlants: ['Tomato', 'Lettuce', 'Marigold']
+                    });
+                    setPrediction({
+                        recommended_seed: 'Tomato',
+                        probabilities: { 'Tomato': 80, 'Lettuce': 15, 'Marigold': 5 }
+                    });
+                    setCoordinates({ lat: 28.7041, lon: 77.1025 }); // Delhi
+                } finally {
+                    setIsLoading(false);
+                }
+            };
+
+            return (
+                <div className="dashboard">
+                    <header className="header">
+                        <h1>🌿 EcoNeuro Dashboard</h1>
+                        <p>AI-Powered Environmental Restoration Network - Real-time Monitoring & Control (India)</p>
+                    </header>
+                    {alert && (
+                        <div className={`alert ${alert.type === 'success' ? 'alert-success' : ''}`}>
+                            {alert.message}
+                        </div>
+                    )}
+                    <div className="main-content">
+                        <div className="left-panel">
+                            <div className="stats-grid">
+                            </div>
+
+                            {environmentalData ? (
+                                <div className="chart-container">
+                                    <h3 style={{marginBottom: '1rem', color: '#e2e8f0'}}>📊 Analysis Data for {city}</h3>
+                                    <p style={{color: '#94a3b8', fontSize: '0.875rem', marginBottom: '1rem'}}>
+                                        Weather: {environmentalData.weather} | Wind: {environmentalData.windSpeed} m/s
+                                    </p>
+                                    <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '1rem', height: '300px', alignItems: 'center'}}>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#10b981', fontWeight: 'bold'}}>
+                                                {environmentalData.temperature.toFixed(1)}°C
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Temperature</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#3b82f6', fontWeight: 'bold'}}>
+                                                {environmentalData.humidity.toFixed(1)}%
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Humidity</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#f59e0b', fontWeight: 'bold'}}>
+                                                {environmentalData.airQuality.toFixed(0)}
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Air Quality</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#6b7280', fontWeight: 'bold'}}> {/* Gray color for rainfall */}
+                                                {environmentalData.averageRainfall.toFixed(0)} mm
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Avg Rainfall</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="chart-container">
+                                    <h3 style={{marginBottom: '1rem', color: '#e2e8f0'}}>📊 Environmental Conditions</h3>
+                                    <p style={{color: '#94a3b8', fontSize: '0.875rem', marginBottom: '1rem'}}>
+                                        Weather: {sensorData.weather}
+                                    </p>
+                                    <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '1rem', height: '300px', alignItems: 'center'}}>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#10b981', fontWeight: 'bold'}}>
+                                                {sensorData.temperature.toFixed(1)}°C
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Temperature</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#3b82f6', fontWeight: 'bold'}}>
+                                                {sensorData.humidity.toFixed(1)}%
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Humidity</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#f59e0b', fontWeight: 'bold'}}>
+                                                {sensorData.airQuality.toFixed(0)}
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Air Quality</div>
+                                        </div>
+                                        <div style={{textAlign: 'center'}}>
+                                            <div style={{fontSize: '2rem', color: '#6b7280', fontWeight: 'bold'}}> {/* Gray color for rainfall */}
+                                                800 mm
+                                            </div>
+                                            <div style={{color: '#94a3b8'}}>Avg Rainfall</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {environmentalData && prediction && (
+                                <div className="plant-recommendation">
+                                    <h3>🌱 Planting Recommendations for {city}</h3>
+                                    <div className="status-item">
+                                        <span className="status-label">Soil Type</span>
+                                        <span className="status-value">{environmentalData.soilType}</span>
+                                    </div>
+                                    <div className="status-item">
+                                        <span className="status-label">Recommended Seed</span>
+                                        <span className="status-value">{prediction.recommended_seed}</span>
+                                    </div>
+                                    <div className="status-item">
+                                        <span className="status-label">Suitable Plants</span>
+                                        <ul>
+                                            {environmentalData.suitablePlants.map((plant, index) => (
+                                                <li key={index}>{plant}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="map-container">
+                                <h3 style={{marginBottom: '1rem', color: '#e2e8f0'}}>🗺️ Restoration Sites (India)</h3>
+                                <MapComponent coordinates={coordinates} city={city} onMapClick={handleMapClick}/>
+                            </div>
+                        </div>
+                        <div className="right-panel">
+                            <ActivityFeed activities={activities} />
+                            <MissionControl 
+                                onStartMission={handleStartMission}
+                                onAnalyzeSite={handleAnalyzeSite}
+                                isLoading={isLoading}
+                                city={city}
+                                setCity={setCity}
+                                prediction={prediction}
+                            />
+                            <StoredData storedData={storedData} />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<EcoNeuroDashboard />, document.getElementById('root'));
+    </script>
+</body>
+</html>
